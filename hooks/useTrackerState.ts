@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   BackupData,
+  MaterialItemCost,
   PlannerConfig,
   Region,
   RosterServant,
@@ -13,6 +14,7 @@ import { formatLocalDate } from '@/lib/atlas';
 const STORAGE_KEYS = {
   roster: 'chaldea_tracker_roster_v1',
   inventory: 'chaldea_tracker_inventory_v1',
+  ownedQp: 'chaldea_tracker_owned_qp_v1',
   region: 'chaldea_tracker_region_v1',
   planner: 'chaldea_tracker_planner_v1',
 };
@@ -112,6 +114,7 @@ export function useTrackerState() {
   const [region, setRegionState] = useState<Region>('NA');
   const [roster, setRoster] = useState<RosterServant[]>([]);
   const [inventory, setInventory] = useState<Record<string, number>>({});
+  const [ownedQp, setOwnedQpState] = useState<number>(0);
   const [planner, setPlanner] = useState<PlannerConfig>(DEFAULT_PLANNER);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -149,6 +152,14 @@ export function useTrackerState() {
         if (savedInventory) {
           const parsed = JSON.parse(savedInventory);
           if (parsed && typeof parsed === 'object') setInventory(parsed);
+        }
+
+        const savedOwnedQp = localStorage.getItem(STORAGE_KEYS.ownedQp);
+        if (savedOwnedQp !== null) {
+          const num = Number(savedOwnedQp);
+          if (Number.isFinite(num) && num >= 0) {
+            setOwnedQpState(Math.floor(num));
+          }
         }
 
         const savedPlanner = localStorage.getItem(STORAGE_KEYS.planner);
@@ -199,6 +210,13 @@ export function useTrackerState() {
   useEffect(() => {
     if (!hydrated) return;
     try {
+      localStorage.setItem(STORAGE_KEYS.ownedQp, String(ownedQp));
+    } catch {}
+  }, [ownedQp, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
       localStorage.setItem(STORAGE_KEYS.planner, JSON.stringify(planner));
     } catch {}
   }, [planner, hydrated]);
@@ -242,6 +260,58 @@ export function useTrackerState() {
     setInventory((prev) => ({ ...prev, [String(materialId)]: safe }));
   }, []);
 
+  const setOwnedQp = useCallback((amount: number) => {
+    const safe = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
+    setOwnedQpState(safe);
+  }, []);
+
+  const applyServantUpgrade = useCallback(
+    (uid: string, name: string, reqQp: number, reqItems: Map<number, MaterialItemCost>) => {
+      setRoster((prev) =>
+        prev.map((s) =>
+          s.uid === uid
+            ? {
+                ...s,
+                ascension: { current: s.ascension.target, target: s.ascension.target },
+                skills: [
+                  { current: s.skills[0].target, target: s.skills[0].target },
+                  { current: s.skills[1].target, target: s.skills[1].target },
+                  { current: s.skills[2].target, target: s.skills[2].target },
+                ],
+                appends: [
+                  { current: s.appends[0].target, target: s.appends[0].target },
+                  { current: s.appends[1].target, target: s.appends[1].target },
+                  { current: s.appends[2].target, target: s.appends[2].target },
+                ],
+              }
+            : s
+        )
+      );
+
+      if (reqItems.size > 0) {
+        setInventory((prev) => {
+          const next = { ...prev };
+          reqItems.forEach((item) => {
+            const key = String(item.id);
+            const current = Math.max(0, Math.floor(next[key] ?? 0));
+            next[key] = Math.max(0, current - item.amount);
+          });
+          return next;
+        });
+      }
+
+      if (reqQp > 0) {
+        setOwnedQpState((prev) => Math.max(0, prev - reqQp));
+      }
+
+      pushToast(
+        'success',
+        `Applied ${name} upgrades and deducted ${reqItems.size} material type(s) + QP.`
+      );
+    },
+    [pushToast]
+  );
+
   const incrementMaterialDrop = useCallback(
     (materialId: number, name: string, delta = 1) => {
       setInventory((prev) => {
@@ -260,6 +330,7 @@ export function useTrackerState() {
       region,
       roster,
       inventory,
+      ownedQp,
       planner,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -274,7 +345,7 @@ export function useTrackerState() {
     a.remove();
     URL.revokeObjectURL(url);
     pushToast('success', 'Exported chaldea-tracker-backup.json.');
-  }, [region, roster, inventory, planner, pushToast]);
+  }, [region, roster, inventory, ownedQp, planner, pushToast]);
 
   const importBackup = useCallback(
     async (file: File) => {
@@ -308,6 +379,9 @@ export function useTrackerState() {
         setRegionState(safeRegion);
         setRoster(data.roster);
         setInventory(safeInventory);
+        if (typeof data.ownedQp === 'number' && Number.isFinite(data.ownedQp) && data.ownedQp >= 0) {
+          setOwnedQpState(Math.floor(data.ownedQp));
+        }
 
         if (data.planner && typeof data.planner === 'object') {
           setPlanner({
@@ -345,6 +419,9 @@ export function useTrackerState() {
     removeServant,
     inventory,
     setOwnedMaterial,
+    ownedQp,
+    setOwnedQp,
+    applyServantUpgrade,
     incrementMaterialDrop,
     planner,
     setPlanner,

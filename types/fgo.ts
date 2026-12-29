@@ -172,6 +172,7 @@ export interface BackupData {
   region: Region;
   roster: RosterServant[];
   inventory: Record<string, number>;
+  ownedQp?: number;
   planner?: PlannerConfig;
 }
 

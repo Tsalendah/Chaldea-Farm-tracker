@@ -9,8 +9,15 @@ import {
   Star,
   AlertTriangle,
   Users,
+  Check,
 } from 'lucide-react';
-import { BasicServant, Region, RosterServant, UpgradeRange } from '@/types/fgo';
+import {
+  BasicServant,
+  MaterialItemCost,
+  Region,
+  RosterServant,
+  UpgradeRange,
+} from '@/types/fgo';
 import {
   computeServantRequirements,
   fetchBasicServants,
@@ -20,18 +27,25 @@ import {
 } from '@/lib/atlas';
 import { FALLBACK_SERVANTS } from '@/data/freeQuests';
 import { SafeIcon } from './SafeIcon';
+import { NumericField } from './NumericField';
 
 interface ServantRosterTabProps {
   region: Region;
   roster: RosterServant[];
   inventory: Record<string, number>;
-  totalQp: number;
+  qpDeficit: number;
   trackedMaterialCount: number;
   deficitCount: number;
   onAddServant: (servant: RosterServant) => void;
   onUpdateServant: (
     uid: string,
     updater: (prev: RosterServant) => RosterServant
+  ) => void;
+  onApplyUpgrade: (
+    uid: string,
+    name: string,
+    reqQp: number,
+    reqItems: Map<number, MaterialItemCost>
   ) => void;
   onRemoveServant: (uid: string, name: string) => void;
   onError: (msg: string) => void;
@@ -54,11 +68,12 @@ export function ServantRosterTab({
   region,
   roster,
   inventory,
-  totalQp,
+  qpDeficit,
   trackedMaterialCount,
   deficitCount,
   onAddServant,
   onUpdateServant,
+  onApplyUpgrade,
   onRemoveServant,
   onError,
 }: ServantRosterTabProps) {
@@ -68,6 +83,7 @@ export function ServantRosterTab({
   const [query, setQuery] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [addingId, setAddingId] = useState<number | null>(null);
+  const [confirmApplyUid, setConfirmApplyUid] = useState<string | null>(null);
   const searchBoxRef = useRef<HTMLDivElement>(null);
   const uidCounterRef = useRef(0);
 
@@ -98,6 +114,7 @@ export function ServantRosterTab({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setDropdownOpen(false);
+        setConfirmApplyUid(null);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -274,10 +291,10 @@ export function ServantRosterTab({
             </div>
             <div className="border-l border-hairline pl-3">
               <div className="text-[11px] font-mono text-ink-muted uppercase tracking-[0.04em]">
-                QP Total
+                QP Deficit
               </div>
               <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-gold">
-                {formatQP(totalQp)}
+                {formatQP(qpDeficit)}
               </div>
             </div>
           </div>
@@ -430,6 +447,8 @@ export function ServantRosterTab({
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-5">
           {roster.map((servant, rosterIdx) => {
             const req = computeServantRequirements(servant);
+            const hasPendingUpgrade = req.qp > 0 || req.items.size > 0;
+            const confirmingApply = confirmApplyUid === servant.uid;
             const missingMats = Array.from(req.items.values())
               .map((item) => {
                 const owned = Math.max(0, Math.floor(inventory[String(item.id)] ?? 0));
@@ -497,39 +516,78 @@ export function ServantRosterTab({
                   </button>
                 </div>
 
-                {/* Preset Actions */}
-                <div className="flex flex-wrap items-center gap-1.5 px-4 sm:px-5 py-2.5 bg-well/60">
-                  <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-ink-muted mr-1.5">
-                    Presets
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset(servant.uid, 'maxAsc')}
-                    className="min-h-[36px] sm:min-h-[28px] rounded-md border border-hairline bg-black px-2.5 text-xs font-medium text-ink-secondary hover:border-hairline-strong hover:text-white transition-colors whitespace-nowrap shrink-0"
-                  >
-                    Max Asc
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset(servant.uid, 'skills9')}
-                    className="min-h-[36px] sm:min-h-[28px] rounded-md border border-hairline bg-black px-2.5 text-xs font-medium text-ink-secondary hover:border-hairline-strong hover:text-white transition-colors whitespace-nowrap shrink-0"
-                  >
-                    9/9/9
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset(servant.uid, 'skills10')}
-                    className="min-h-[36px] sm:min-h-[28px] rounded-md border border-gold/40 bg-black px-2.5 text-xs font-medium text-gold hover:border-gold transition-colors whitespace-nowrap shrink-0"
-                  >
-                    10/10/10
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset(servant.uid, 'clearAppends')}
-                    className="min-h-[36px] sm:min-h-[28px] rounded-md px-2 text-xs text-ink-muted hover:text-white transition-colors whitespace-nowrap shrink-0"
-                  >
-                    Reset Appends
-                  </button>
+                {/* Preset & Apply Actions */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-2.5 bg-well/60">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-ink-muted mr-1">
+                      Presets
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => applyPreset(servant.uid, 'maxAsc')}
+                      className="min-h-[36px] sm:min-h-[28px] rounded-md border border-hairline bg-black px-2.5 text-xs font-medium text-ink-secondary hover:border-hairline-strong hover:text-white transition-colors whitespace-nowrap shrink-0"
+                    >
+                      Max Asc
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPreset(servant.uid, 'skills9')}
+                      className="min-h-[36px] sm:min-h-[28px] rounded-md border border-hairline bg-black px-2.5 text-xs font-medium text-ink-secondary hover:border-hairline-strong hover:text-white transition-colors whitespace-nowrap shrink-0"
+                    >
+                      9/9/9
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPreset(servant.uid, 'skills10')}
+                      className="min-h-[36px] sm:min-h-[28px] rounded-md border border-gold/40 bg-black px-2.5 text-xs font-medium text-gold hover:border-gold transition-colors whitespace-nowrap shrink-0"
+                    >
+                      10/10/10
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPreset(servant.uid, 'clearAppends')}
+                      className="min-h-[36px] sm:min-h-[28px] rounded-md px-2 text-xs text-ink-muted hover:text-white transition-colors whitespace-nowrap shrink-0"
+                    >
+                      Reset Appends
+                    </button>
+                  </div>
+
+                  {hasPendingUpgrade && (
+                    <div className="flex items-center gap-1.5">
+                      {confirmingApply ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onApplyUpgrade(servant.uid, servant.name, req.qp, req.items);
+                              setConfirmApplyUid(null);
+                            }}
+                            className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[28px] rounded-full bg-ok px-3 text-xs font-semibold text-black hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
+                          >
+                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmApplyUid(null)}
+                            className="min-h-[36px] sm:min-h-[28px] rounded-md px-2 text-xs text-ink-muted hover:text-white transition-colors whitespace-nowrap shrink-0"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmApplyUid(servant.uid)}
+                          title="Set current levels to targets and deduct used materials and QP"
+                          className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[28px] rounded-full border border-ok/45 bg-black px-3 text-xs font-medium text-ok hover:bg-ok/10 transition-colors whitespace-nowrap shrink-0"
+                        >
+                          <Check className="w-3 h-3" aria-hidden="true" />
+                          Apply Upgrade
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Hairline-divided Upgrade Specs (no nested cards) */}
@@ -540,18 +598,17 @@ export function ServantRosterTab({
                       Ascension (0 to 4)
                     </span>
                     <div className="flex items-center gap-2 font-mono">
-                      <input
-                        type="number"
+                      <NumericField
                         min={0}
                         max={4}
                         value={servant.ascension.current}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           onUpdateServant(servant.uid, (prev) => ({
                             ...prev,
                             ascension: updateRange(
                               prev.ascension,
                               'current',
-                              Number(e.target.value),
+                              val,
                               0,
                               4
                             ),
@@ -563,18 +620,17 @@ export function ServantRosterTab({
                       <span className="text-ink-muted text-xs" aria-hidden="true">
                         /
                       </span>
-                      <input
-                        type="number"
+                      <NumericField
                         min={0}
                         max={4}
                         value={servant.ascension.target}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           onUpdateServant(servant.uid, (prev) => ({
                             ...prev,
                             ascension: updateRange(
                               prev.ascension,
                               'target',
-                              Number(e.target.value),
+                              val,
                               0,
                               4
                             ),
@@ -601,18 +657,17 @@ export function ServantRosterTab({
                             Skill {idx + 1}
                           </span>
                           <div className="flex items-center gap-1.5 font-mono">
-                            <input
-                              type="number"
+                            <NumericField
                               min={1}
                               max={10}
                               value={servant.skills[idx].current}
-                              onChange={(e) =>
+                              onChange={(val) =>
                                 onUpdateServant(servant.uid, (prev) => {
                                   const next = [...prev.skills] as RosterServant['skills'];
                                   next[idx] = updateRange(
                                     prev.skills[idx],
                                     'current',
-                                    Number(e.target.value),
+                                    val,
                                     1,
                                     10
                                   );
@@ -625,18 +680,17 @@ export function ServantRosterTab({
                             <span className="text-ink-muted text-[11px]" aria-hidden="true">
                               /
                             </span>
-                            <input
-                              type="number"
+                            <NumericField
                               min={1}
                               max={10}
                               value={servant.skills[idx].target}
-                              onChange={(e) =>
+                              onChange={(val) =>
                                 onUpdateServant(servant.uid, (prev) => {
                                   const next = [...prev.skills] as RosterServant['skills'];
                                   next[idx] = updateRange(
                                     prev.skills[idx],
                                     'target',
-                                    Number(e.target.value),
+                                    val,
                                     1,
                                     10
                                   );
@@ -667,18 +721,17 @@ export function ServantRosterTab({
                             Append {idx + 1}
                           </span>
                           <div className="flex items-center gap-1.5 font-mono">
-                            <input
-                              type="number"
+                            <NumericField
                               min={0}
                               max={10}
                               value={servant.appends[idx].current}
-                              onChange={(e) =>
+                              onChange={(val) =>
                                 onUpdateServant(servant.uid, (prev) => {
                                   const next = [...prev.appends] as RosterServant['appends'];
                                   next[idx] = updateRange(
                                     prev.appends[idx],
                                     'current',
-                                    Number(e.target.value),
+                                    val,
                                     0,
                                     10
                                   );
@@ -691,18 +744,17 @@ export function ServantRosterTab({
                             <span className="text-ink-muted text-[11px]" aria-hidden="true">
                               /
                             </span>
-                            <input
-                              type="number"
+                            <NumericField
                               min={0}
                               max={10}
                               value={servant.appends[idx].target}
-                              onChange={(e) =>
+                              onChange={(val) =>
                                 onUpdateServant(servant.uid, (prev) => {
                                   const next = [...prev.appends] as RosterServant['appends'];
                                   next[idx] = updateRange(
                                     prev.appends[idx],
                                     'target',
-                                    Number(e.target.value),
+                                    val,
                                     0,
                                     10
                                   );

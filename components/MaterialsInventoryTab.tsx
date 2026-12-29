@@ -12,18 +12,25 @@ import {
 import { AggregatedMaterial } from '@/types/fgo';
 import { formatClassDisplay, formatQP } from '@/lib/atlas';
 import { SafeIcon } from './SafeIcon';
+import { NumericField } from './NumericField';
 
 interface MaterialsInventoryTabProps {
   materials: AggregatedMaterial[];
   totalQp: number;
+  ownedQp: number;
+  qpDeficit: number;
   onSetOwned: (materialId: number, amount: number) => void;
+  onSetOwnedQp: (amount: number) => void;
   onGoToServants: () => void;
 }
 
 export function MaterialsInventoryTab({
   materials,
   totalQp,
+  ownedQp,
+  qpDeficit,
   onSetOwned,
+  onSetOwnedQp,
   onGoToServants,
 }: MaterialsInventoryTabProps) {
   const [search, setSearch] = useState('');
@@ -79,20 +86,44 @@ export function MaterialsInventoryTab({
     <div className="space-y-6">
       {/* Asymmetric Focal Summary Strip (no 4 equal boxed cards) */}
       <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-hairline">
-        <div>
-          <div className="flex items-center gap-2 text-[11px] font-mono text-ink-muted mb-1.5">
-            <span className="text-gold">02</span>
-            <span>INVENTORY LEDGER</span>
+        <div className="space-y-3">
+          <div>
+            <div className="flex items-center gap-2 text-[11px] font-mono text-ink-muted mb-1.5">
+              <span className="text-gold">02</span>
+              <span>INVENTORY LEDGER</span>
+            </div>
+            <h2 className="text-xs font-mono uppercase tracking-[0.05em] text-ink-secondary">
+              QP Deficit
+            </h2>
+            <div
+              className={`mt-1 text-3xl sm:text-4xl font-mono font-semibold tabular-nums tracking-[-0.03em] ${
+                qpDeficit === 0 && totalQp > 0 ? 'text-ok' : 'text-gold'
+              }`}
+            >
+              {qpDeficit === 0 && totalQp > 0 ? '0 (OK)' : formatQP(qpDeficit)}
+              <span className="ml-2 text-xs font-normal text-ink-muted tracking-normal">
+                of {formatQP(totalQp)} needed
+              </span>
+            </div>
           </div>
-          <h2 className="text-xs font-mono uppercase tracking-[0.05em] text-ink-secondary">
-            Total QP Needed
-          </h2>
-          <div className="mt-1 text-3xl sm:text-4xl font-mono font-semibold tabular-nums tracking-[-0.03em] text-gold">
-            {formatQP(totalQp)}
-            <span className="ml-2 text-xs font-normal text-ink-muted tracking-normal">
-              ({totalQp.toLocaleString()})
+
+          <label className="flex flex-wrap items-center gap-2.5 text-xs text-ink-secondary">
+            <span className="font-mono uppercase tracking-[0.04em] text-[11px] text-ink-muted">
+              Owned QP
             </span>
-          </div>
+            <NumericField
+              id="owned-qp-input"
+              min={0}
+              step={100000}
+              value={ownedQp}
+              onChange={onSetOwnedQp}
+              aria-label="Owned QP amount"
+              className="w-40 min-h-[40px] sm:min-h-[34px] rounded-md border border-hairline bg-surface px-3 font-mono text-xs tabular-nums text-white hover:border-hairline-strong focus:border-white focus:outline-none"
+            />
+            <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+              ({formatQP(ownedQp)})
+            </span>
+          </label>
         </div>
 
         <div className="grid grid-cols-3 gap-4 sm:gap-8 border-t lg:border-t-0 pt-4 lg:pt-0 border-hairline">
@@ -243,13 +274,10 @@ export function MaterialsInventoryTab({
                           {mat.needed}
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <input
-                            type="number"
+                          <NumericField
                             min={0}
                             value={mat.owned}
-                            onChange={(e) =>
-                              onSetOwned(mat.id, Number(e.target.value))
-                            }
+                            onChange={(val) => onSetOwned(mat.id, val)}
                             aria-label={`Owned amount of ${mat.name}`}
                             className="w-20 min-h-[34px] rounded-md border border-hairline bg-black px-2.5 text-right font-mono text-xs tabular-nums text-white hover:border-hairline-strong focus:border-white focus:outline-none"
                           />
@@ -388,13 +416,10 @@ export function MaterialsInventoryTab({
                   <div className="flex items-center justify-between gap-3">
                     <label className="flex items-center gap-2 text-xs text-ink-secondary">
                       <span>Owned</span>
-                      <input
-                        type="number"
+                      <NumericField
                         min={0}
                         value={mat.owned}
-                        onChange={(e) =>
-                          onSetOwned(mat.id, Number(e.target.value))
-                        }
+                        onChange={(val) => onSetOwned(mat.id, val)}
                         aria-label={`Owned amount of ${mat.name}`}
                         className="w-20 min-h-[44px] rounded-md border border-hairline bg-black px-2.5 font-mono text-xs tabular-nums text-white focus:border-white focus:outline-none"
                       />

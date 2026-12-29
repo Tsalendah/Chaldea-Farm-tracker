@@ -9,6 +9,8 @@ interface HeaderProps {
   region: Region;
   onRegionChange: (region: Region) => void;
   totalQpNeeded: number;
+  ownedQp: number;
+  qpDeficit: number;
   onExport: () => void;
   onImport: (file: File) => void;
 }
@@ -17,6 +19,8 @@ export function Header({
   region,
   onRegionChange,
   totalQpNeeded,
+  ownedQp,
+  qpDeficit,
   onExport,
   onImport,
 }: HeaderProps) {
@@ -57,15 +61,22 @@ export function Header({
 
         {/* Right Controls */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* QP Telemetry (visible on sm+, mirrored inside main summary on mobile) */}
+          {/* QP Deficit Telemetry (visible on sm+, mirrored inside main summary on mobile) */}
           <div
             className="hidden sm:flex items-center gap-2 border-r border-hairline pr-3 text-xs"
-            title={`Exact QP needed: ${totalQpNeeded.toLocaleString()}`}
+            title={`QP Needed: ${totalQpNeeded.toLocaleString()} | Owned: ${ownedQp.toLocaleString()} | Deficit: ${qpDeficit.toLocaleString()}`}
           >
-            <Coins className="w-3.5 h-3.5 text-gold shrink-0" aria-hidden="true" />
+            <Coins
+              className={`w-3.5 h-3.5 shrink-0 ${qpDeficit === 0 && totalQpNeeded > 0 ? 'text-ok' : 'text-gold'}`}
+              aria-hidden="true"
+            />
             <span className="text-ink-muted">QP</span>
-            <span className="font-mono font-semibold tabular-nums text-gold whitespace-nowrap">
-              {formatQP(totalQpNeeded)}
+            <span
+              className={`font-mono font-semibold tabular-nums whitespace-nowrap ${
+                qpDeficit === 0 && totalQpNeeded > 0 ? 'text-ok' : 'text-gold'
+              }`}
+            >
+              {qpDeficit === 0 && totalQpNeeded > 0 ? 'OK' : formatQP(qpDeficit)}
             </span>
           </div>
 

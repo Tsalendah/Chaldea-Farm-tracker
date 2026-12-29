@@ -10,6 +10,7 @@ import {
 import { AggregatedMaterial, PlannerConfig } from '@/types/fgo';
 import { computeFarmingSchedule, formatLocalDate } from '@/lib/atlas';
 import { SafeIcon } from './SafeIcon';
+import { NumericField } from './NumericField';
 
 interface FarmingPlannerSectionProps {
   deficitMaterials: AggregatedMaterial[];
@@ -115,14 +116,13 @@ export function FarmingPlannerSection({
             <div className="grid grid-cols-2 gap-3">
               <label className="block space-y-1.5">
                 <span className="text-xs text-ink-secondary">Current AP</span>
-                <input
-                  type="number"
+                <NumericField
                   min={0}
                   value={planner.currentAp}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     onUpdatePlanner((prev) => ({
                       ...prev,
-                      currentAp: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                      currentAp: val,
                     }))
                   }
                   className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-black px-3 font-mono text-sm tabular-nums text-white hover:border-hairline-strong focus:border-white focus:outline-none"
@@ -130,14 +130,13 @@ export function FarmingPlannerSection({
               </label>
               <label className="block space-y-1.5">
                 <span className="text-xs text-ink-secondary">Daily Regen AP</span>
-                <input
-                  type="number"
+                <NumericField
                   min={1}
                   value={planner.dailyApRegen}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     onUpdatePlanner((prev) => ({
                       ...prev,
-                      dailyApRegen: Math.max(1, Math.floor(Number(e.target.value) || 288)),
+                      dailyApRegen: val,
                     }))
                   }
                   className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-black px-3 font-mono text-sm tabular-nums text-white hover:border-hairline-strong focus:border-white focus:outline-none"
@@ -148,15 +147,14 @@ export function FarmingPlannerSection({
               <span className="text-xs text-ink-secondary">
                 Bonus Daily AP (Apples / Login)
               </span>
-              <input
-                type="number"
+              <NumericField
                 min={0}
                 step={10}
                 value={planner.bonusDailyAp}
-                onChange={(e) =>
+                onChange={(val) =>
                   onUpdatePlanner((prev) => ({
                     ...prev,
-                    bonusDailyAp: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                    bonusDailyAp: val,
                   }))
                 }
                 className="w-full min-h-[44px] sm:min-h-[38px] rounded-md border border-hairline bg-black px-3 font-mono text-sm tabular-nums text-white hover:border-hairline-strong focus:border-white focus:outline-none"

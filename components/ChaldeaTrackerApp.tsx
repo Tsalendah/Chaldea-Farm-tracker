@@ -23,6 +23,9 @@ export function ChaldeaTrackerApp() {
     removeServant,
     inventory,
     setOwnedMaterial,
+    ownedQp,
+    setOwnedQp,
+    applyServantUpgrade,
     incrementMaterialDrop,
     planner,
     setPlanner,
@@ -43,6 +46,11 @@ export function ChaldeaTrackerApp() {
   const deficitCount = useMemo(
     () => aggregated.materials.filter((m) => m.deficit > 0).length,
     [aggregated.materials]
+  );
+
+  const qpDeficit = useMemo(
+    () => Math.max(0, aggregated.totalQp - ownedQp),
+    [aggregated.totalQp, ownedQp]
   );
 
   const tabs: Array<{
@@ -88,6 +96,8 @@ export function ChaldeaTrackerApp() {
           region={region}
           onRegionChange={setRegion}
           totalQpNeeded={aggregated.totalQp}
+          ownedQp={ownedQp}
+          qpDeficit={qpDeficit}
           onExport={exportBackup}
           onImport={importBackup}
         />
@@ -181,11 +191,12 @@ export function ChaldeaTrackerApp() {
                     region={region}
                     roster={roster}
                     inventory={inventory}
-                    totalQp={aggregated.totalQp}
+                    qpDeficit={qpDeficit}
                     trackedMaterialCount={aggregated.materials.length}
                     deficitCount={deficitCount}
                     onAddServant={addServant}
                     onUpdateServant={updateServant}
+                    onApplyUpgrade={applyServantUpgrade}
                     onRemoveServant={removeServant}
                     onError={(msg) => pushToast('error', msg)}
                   />
@@ -195,7 +206,10 @@ export function ChaldeaTrackerApp() {
                   <MaterialsInventoryTab
                     materials={aggregated.materials}
                     totalQp={aggregated.totalQp}
+                    ownedQp={ownedQp}
+                    qpDeficit={qpDeficit}
                     onSetOwned={setOwnedMaterial}
+                    onSetOwnedQp={setOwnedQp}
                     onGoToServants={() => setActiveTab('servants')}
                   />
                 )}
