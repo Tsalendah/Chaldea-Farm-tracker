@@ -218,6 +218,7 @@ export function ChaldeaTrackerApp() {
                   <FarmingAdvisorTab
                     materials={aggregated.materials}
                     roster={roster}
+                    inventory={inventory}
                     planner={planner}
                     onUpdatePlanner={setPlanner}
                     onIncrementDrop={incrementMaterialDrop}
