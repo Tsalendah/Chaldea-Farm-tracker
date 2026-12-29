@@ -1,0 +1,6 @@
+{
+  "name": "Chaldea Farm Tracker",
+  "description": "Client-side Fate/Grand Order farming tracker, servant material calculator, free quest advisor, and AP completion schedule planner.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
