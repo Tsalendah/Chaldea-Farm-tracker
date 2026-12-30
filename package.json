@@ -1,15 +1,65 @@
 {
   "name": "chaldea-farm-tracker",
   "version": "0.1.0",
+  "description": "Desktop and web Fate/Grand Order farming tracker, material calculator, Free Quest advisor, and AP completion schedule planner.",
+  "author": "Tsalendah",
   "private": true,
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "clean": "next clean"
+    "clean": "next clean",
+    "desktop:dev": "npm run build && electron .",
+    "desktop:pack": "npm run build && electron-builder --dir",
+    "desktop:build": "npm run build && electron-builder --win nsis",
+    "desktop:publish": "npm run build && electron-builder --win nsis --publish always"
+  },
+  "build": {
+    "appId": "com.tsalendah.chaldeafarmtracker",
+    "productName": "Chaldea Farm Tracker",
+    "copyright": "Copyright (c) 2026 Tsalendah",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "out/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Chaldea-Farm-Tracker-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Chaldea Farm Tracker"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Tsalendah",
+        "repo": "Chaldea-Farm-tracker"
+      }
+    ]
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "lucide-react": "^0.553.0",
     "motion": "^12.23.24",
     "next": "^15.4.9",
@@ -22,6 +72,8 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "eslint": "9.39.1",
     "eslint-config-next": "16.0.8",
     "tailwindcss": "4.1.11",

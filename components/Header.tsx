@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { Coins, Download, Upload } from 'lucide-react';
 import { Region } from '@/types/fgo';
 import { formatQP } from '@/lib/atlas';
+import { UpdateControl } from './UpdateControl';
 
 interface HeaderProps {
   region: Region;
@@ -128,6 +129,7 @@ export function Header({
               <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden md:inline">Import</span>
             </button>
+            <UpdateControl />
             <input
               ref={fileInputRef}
               type="file"
